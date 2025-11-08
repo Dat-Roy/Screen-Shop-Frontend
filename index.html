@@ -1,0 +1,1502 @@
+<!doctype html>
+<html lang="vi">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gói 3 - Website Bán Hàng + Chatbot AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    
+    .product-card {
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .product-card:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+    }
+    
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      z-index: 1000;
+      overflow-y: auto;
+    }
+    
+    .modal.active {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    
+    .floating-contacts {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 100;
+    }
+    
+    .floating-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      transition: transform 0.3s ease;
+    }
+    
+    .floating-btn:hover {
+      transform: scale(1.1);
+    }
+    
+    .cart-badge {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      background: #ef4444;
+      color: white;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    
+    .loading {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+    
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #10b981;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      z-index: 2000;
+      transform: translateX(400px);
+      transition: transform 0.3s ease;
+    }
+    
+    .toast.show {
+      transform: translateX(0);
+    }
+    
+    /* Chatbot Styles */
+    .chatbot-container {
+      position: fixed;
+      bottom: 30px;
+      right: 120px;
+      z-index: 200;
+    }
+    
+    .chatbot-toggle {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      transition: all 0.3s ease;
+      position: relative;
+    }
+    
+    .chatbot-toggle:hover {
+      transform: scale(1.1);
+    }
+    
+    .chatbot-toggle.has-notification::after {
+      content: '';
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 16px;
+      height: 16px;
+      background: #ef4444;
+      border-radius: 50%;
+      border: 2px solid white;
+    }
+    
+    .chatbot-window {
+      position: absolute;
+      bottom: 80px;
+      right: 0;
+      width: 380px;
+      height: 500px;
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    
+    .chatbot-window.active {
+      display: flex;
+    }
+    
+    .chatbot-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .chatbot-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+    
+    .chatbot-messages {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .message {
+      max-width: 80%;
+      padding: 12px 16px;
+      border-radius: 18px;
+      word-wrap: break-word;
+    }
+    
+    .message.bot {
+      background: #f3f4f6;
+      color: #374151;
+      align-self: flex-start;
+      border-bottom-left-radius: 6px;
+    }
+    
+    .message.user {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      align-self: flex-end;
+      border-bottom-right-radius: 6px;
+    }
+    
+    .typing-indicator {
+      display: none;
+      align-self: flex-start;
+      padding: 12px 16px;
+      background: #f3f4f6;
+      border-radius: 18px;
+      border-bottom-left-radius: 6px;
+    }
+    
+    .typing-dots {
+      display: flex;
+      gap: 4px;
+    }
+    
+    .typing-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9ca3af;
+      animation: typing 1.4s infinite ease-in-out;
+    }
+    
+    .typing-dot:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+    
+    .typing-dot:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+    
+    @keyframes typing {
+      0%, 60%, 100% {
+        transform: translateY(0);
+      }
+      30% {
+        transform: translateY(-10px);
+      }
+    }
+    
+    .chatbot-input {
+      padding: 16px 20px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    
+    .chatbot-input input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1px solid #d1d5db;
+      border-radius: 25px;
+      outline: none;
+      font-size: 14px;
+    }
+    
+    .chatbot-input input:focus {
+      border-color: #667eea;
+    }
+    
+    .chatbot-send {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease;
+    }
+    
+    .chatbot-send:hover {
+      transform: scale(1.1);
+    }
+    
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    
+    .quick-action {
+      background: #e5e7eb;
+      color: #374151;
+      padding: 6px 12px;
+      border-radius: 15px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: none;
+    }
+    
+    .quick-action:hover {
+      background: #d1d5db;
+    }
+    
+    @media (max-width: 768px) {
+      .chatbot-container {
+        right: 20px;
+        bottom: 20px;
+      }
+      
+      .chatbot-window {
+        width: 320px;
+        height: 450px;
+      }
+      
+      .floating-contacts {
+        right: 20px;
+        bottom: 100px;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="bg-gray-50"><!-- Header -->
+  <header class="bg-gradient-to-r from-blue-600 to-cyan-800 text-white shadow-lg sticky top-0 z-50">
+   <div class="container mx-auto px-4 py-6">
+    <div class="flex items-center justify-between">
+     <div>
+      <h1 id="store-name" class="text-3xl font-bold">Hòa Nguyễn Screen</h1>
+      <p id="store-tagline" class="text-blue-100 mt-1">Đơn vị cung cấp màn hình chính hãng - Tư vấn AI 24/7</p>
+      <p id="store-tagline" class="text-blue-100 mt-1">Địa chỉ: HCMC</p>
+     </div>
+     <div class="flex items-center gap-4"><a href="tel:0987654321" class="flex items-center gap-2 bg-white text-blue-600 px-4 py-2 rounded-lg font-semibold hover:bg-blue-50 transition"> <span class="text-2xl">📞</span> <span id="phone-display">0987 654 321</span> </a> <button onclick="toggleCart()" class="relative bg-white text-blue-600 px-4 py-2 rounded-lg font-semibold hover:bg-blue-50 transition flex items-center gap-2"> <span class="text-2xl">🛒</span> <span>Giỏ hàng</span> <span id="cart-badge" class="cart-badge" style="display: none;">0</span> </button> <button onclick="showOrders()" class="bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-800 transition flex items-center gap-2"> <span class="text-2xl">📋</span> <span>Đơn hàng</span> </button> <button onclick="showLogin()" class="bg-white text-blue-600 px-4 py-2 rounded-lg font-semibold hover:bg-blue-50 transition flex items-center gap-2"> <span class="text-2xl">👤</span> <span>Đăng nhập</span> </button>
+     </div>
+    </div>
+   </div>
+  </header><!-- Hero Section -->
+  <section class="bg-gradient-to-br from-blue-50 to-cyan-100 py-16">
+   <div class="container mx-auto px-4 text-center">
+    <h2 class="text-4xl font-bold text-gray-800 mb-4">Cửa Hàng Màn Hình Máy Tính</h2>
+    <p class="text-xl text-gray-600 max-w-2xl mx-auto">Đặt hàng trực tuyến - Tư vấn AI 24/7 - Giao hàng tận nơi</p>
+    <p class="text-xl text-gray-600 max-w-2xl mx-auto"> \Logo hoặc hình ảnh cửa hàng\</p>
+    <div class="mt-6 flex items-center justify-center gap-2 text-blue-600"><span class="text-2xl">🤖</span> <span class="font-semibold">Chatbot AI sẵn sàng tư vấn cho bạn!</span>
+    </div><!-- Search Bar -->
+    <div class="mt-8 max-w-2xl mx-auto">
+     <div class="relative"><input type="text" id="search-input" placeholder="Tìm kiếm màn hình (ASUS, LG, Samsung, Dell...)" class="w-full px-6 py-4 text-lg border-2 border-blue-200 rounded-full focus:border-blue-500 focus:outline-none shadow-lg" onkeyup="handleSearch()"> <button onclick="handleSearch()" class="absolute right-2 top-2 bg-blue-600 text-white p-3 rounded-full hover:bg-blue-700 transition"> <span class="text-xl">🔍</span> </button>
+     </div><!-- Search Filters -->
+     <div class="flex flex-wrap justify-center gap-3 mt-4"><button onclick="filterByBrand('all')" class="filter-btn active px-4 py-2 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold hover:bg-blue-200 transition"> Tất cả </button> <button onclick="filterByBrand('asus')" class="filter-btn px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-sm font-semibold hover:bg-gray-200 transition"> ASUS </button> <button onclick="filterByBrand('lg')" class="filter-btn px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-sm font-semibold hover:bg-gray-200 transition"> LG </button> <button onclick="filterByBrand('samsung')" class="filter-btn px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-sm font-semibold hover:bg-gray-200 transition"> Samsung </button> <button onclick="filterByBrand('dell')" class="filter-btn px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-sm font-semibold hover:bg-gray-200 transition"> Dell </button>
+     </div>
+    </div>
+   </div>
+  </section><!-- Products Grid -->
+  <section class="container mx-auto px-4 py-12">
+   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="products-grid"><!-- Products will be rendered here -->
+   </div>
+  </section><!-- Cart Modal -->
+  <div id="cart-modal" class="modal">
+   <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl">
+    <div class="p-8">
+     <div class="flex justify-between items-start mb-6">
+      <h3 class="text-3xl font-bold text-gray-800">Giỏ hàng của bạn</h3><button onclick="toggleCart()" class="text-gray-400 hover:text-gray-600 text-3xl">×</button>
+     </div>
+     <div id="cart-items" class="space-y-4 mb-6"><!-- Cart items will be rendered here -->
+     </div>
+     <div class="border-t pt-6">
+      <div class="flex justify-between items-center mb-6"><span class="text-2xl font-bold">Tổng cộng:</span> <span id="cart-total" class="text-3xl font-bold text-purple-600">0đ</span>
+      </div>
+      <div class="grid md:grid-cols-2 gap-6">
+       <div>
+        <h4 class="font-semibold mb-4">Thông tin khách hàng:</h4>
+        <div class="space-y-3"><input type="text" id="customer-name" placeholder="Họ và tên *" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"> <input type="tel" id="customer-phone" placeholder="Số điện thoại *" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"> <textarea id="customer-address" placeholder="Địa chỉ giao hàng *" rows="3" class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"></textarea>
+        </div>
+       </div>
+       <div class="flex flex-col justify-end"><button onclick="placeOrder()" id="place-order-btn" class="w-full bg-purple-600 text-white px-6 py-4 rounded-lg font-semibold hover:bg-purple-700 transition text-lg"> Đặt hàng ngay </button>
+        <p class="text-sm text-gray-500 mt-2 text-center">* Chúng tôi sẽ liên hệ xác nhận đơn hàng</p>
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div><!-- Login Modal -->
+  <div id="login-modal" class="modal">
+   <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl">
+    <div class="p-8">
+     <div class="flex justify-between items-start mb-6">
+      <h3 class="text-3xl font-bold text-gray-800">Đăng nhập</h3><button onclick="closeLogin()" class="text-gray-400 hover:text-gray-600 text-3xl">×</button>
+     </div>
+     <form onsubmit="handleLogin(event)" class="space-y-4">
+      <div><label for="login-email" class="block text-sm font-medium text-gray-700 mb-2">Email</label> <input type="email" id="login-email" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Nhập email của bạn">
+      </div>
+      <div><label for="login-password" class="block text-sm font-medium text-gray-700 mb-2">Mật khẩu</label> <input type="password" id="login-password" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Nhập mật khẩu">
+      </div>
+      <div class="flex items-center justify-between"><label class="flex items-center"> <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"> <span class="ml-2 text-sm text-gray-600">Ghi nhớ đăng nhập</span> </label> <a href="#" class="text-sm text-blue-600 hover:text-blue-800">Quên mật khẩu?</a>
+      </div><button type="submit" id="login-btn" class="w-full bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition"> Đăng nhập </button>
+      <div class="text-center">
+       <p class="text-sm text-gray-600">Chưa có tài khoản? <button type="button" onclick="showRegister()" class="text-blue-600 hover:text-blue-800 font-semibold">Đăng ký ngay</button></p>
+      </div>
+     </form>
+    </div>
+   </div>
+  </div><!-- Register Modal -->
+  <div id="register-modal" class="modal">
+   <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl">
+    <div class="p-8">
+     <div class="flex justify-between items-start mb-6">
+      <h3 class="text-3xl font-bold text-gray-800">Đăng ký</h3><button onclick="closeRegister()" class="text-gray-400 hover:text-gray-600 text-3xl">×</button>
+     </div>
+     <form onsubmit="handleRegister(event)" class="space-y-4">
+      <div><label for="register-name" class="block text-sm font-medium text-gray-700 mb-2">Họ và tên</label> <input type="text" id="register-name" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Nhập họ và tên">
+      </div>
+      <div><label for="register-email" class="block text-sm font-medium text-gray-700 mb-2">Email</label> <input type="email" id="register-email" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Nhập email của bạn">
+      </div>
+      <div><label for="register-phone" class="block text-sm font-medium text-gray-700 mb-2">Số điện thoại</label> <input type="tel" id="register-phone" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Nhập số điện thoại">
+      </div>
+      <div><label for="register-password" class="block text-sm font-medium text-gray-700 mb-2">Mật khẩu</label> <input type="password" id="register-password" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Nhập mật khẩu">
+      </div>
+      <div><label for="register-confirm-password" class="block text-sm font-medium text-gray-700 mb-2">Xác nhận mật khẩu</label> <input type="password" id="register-confirm-password" required class="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Nhập lại mật khẩu">
+      </div>
+      <div class="flex items-center"><input type="checkbox" id="agree-terms" required class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"> <label for="agree-terms" class="ml-2 text-sm text-gray-600"> Tôi đồng ý với <a href="#" class="text-blue-600 hover:text-blue-800">Điều khoản sử dụng</a> </label>
+      </div><button type="submit" id="register-btn" class="w-full bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition"> Đăng ký </button>
+      <div class="text-center">
+       <p class="text-sm text-gray-600">Đã có tài khoản? <button type="button" onclick="showLogin()" class="text-blue-600 hover:text-blue-800 font-semibold">Đăng nhập ngay</button></p>
+      </div>
+     </form>
+    </div>
+   </div>
+  </div><!-- Orders Modal -->
+  <div id="orders-modal" class="modal">
+   <div class="bg-white rounded-2xl max-w-6xl w-full shadow-2xl">
+    <div class="p-8">
+     <div class="flex justify-between items-start mb-6">
+      <h3 class="text-3xl font-bold text-gray-800">Quản lý đơn hàng</h3><button onclick="closeOrders()" class="text-gray-400 hover:text-gray-600 text-3xl">×</button>
+     </div>
+     <div id="orders-list" class="space-y-4"><!-- Orders will be rendered here -->
+     </div>
+    </div>
+   </div>
+  </div><!-- Product Detail Modal -->
+  <div id="product-modal" class="modal">
+   <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl">
+    <div class="p-8">
+     <div class="flex justify-between items-start mb-6">
+      <h3 id="modal-title" class="text-3xl font-bold text-gray-800"></h3><button onclick="closeProductModal()" class="text-gray-400 hover:text-gray-600 text-3xl">×</button>
+     </div>
+     <div class="grid md:grid-cols-2 gap-8">
+      <div class="bg-gray-100 rounded-xl p-8 flex items-center justify-center">
+       <div id="modal-icon" class="text-9xl"></div>
+      </div>
+      <div>
+       <div class="mb-6"><span class="text-4xl font-bold text-purple-600" id="modal-price"></span>
+       </div>
+       <div class="space-y-4 mb-8">
+        <h4 class="font-semibold text-lg text-gray-800">Thông số kỹ thuật:</h4>
+        <div id="modal-specs" class="space-y-2 text-gray-600"></div>
+       </div>
+       <div class="space-y-3"><button onclick="quickOrderFromModal()" class="w-full bg-green-600 text-white px-6 py-4 rounded-lg font-semibold hover:bg-green-700 transition text-lg flex items-center justify-center gap-2"> <span class="text-2xl">🚀</span> <span>Đặt hàng ngay</span> </button> <button onclick="addToCartFromModal()" class="w-full bg-purple-600 text-white px-6 py-4 rounded-lg font-semibold hover:bg-purple-700 transition text-lg flex items-center justify-center gap-2"> <span class="text-2xl">🛒</span> <span>Thêm vào giỏ hàng</span> </button>
+        <div class="grid grid-cols-2 gap-3"><a id="modal-zalo" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 bg-blue-500 text-white px-4 py-3 rounded-lg font-semibold hover:bg-blue-600 transition"> <span class="text-xl">💬</span> <span>Zalo</span> </a> <a id="modal-messenger" href="#" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-3 rounded-lg font-semibold hover:bg-blue-700 transition"> <span class="text-xl">📱</span> <span>Messenger</span> </a>
+        </div>
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div><!-- Chatbot -->
+  <div class="chatbot-container"><button class="chatbot-toggle" onclick="toggleChatbot()" id="chatbot-toggle"> 🤖 </button>
+   <div class="chatbot-window" id="chatbot-window">
+    <div class="chatbot-header">
+     <div class="chatbot-avatar">
+      🤖
+     </div>
+     <div>
+      <div class="font-semibold" id="chatbot-name">
+       AI Assistant
+      </div>
+      <div class="text-sm opacity-90">
+       Đang hoạt động
+      </div>
+     </div><button onclick="toggleChatbot()" class="ml-auto text-white hover:text-gray-200">✕</button>
+    </div>
+    <div class="chatbot-messages" id="chatbot-messages"><!-- Messages will be rendered here -->
+    </div>
+    <div class="typing-indicator" id="typing-indicator">
+     <div class="typing-dots">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+     </div>
+    </div>
+    <div class="chatbot-input"><input type="text" id="chatbot-input" placeholder="Nhập tin nhắn..." onkeypress="handleChatKeyPress(event)"> <button class="chatbot-send" onclick="sendMessage()">➤</button>
+    </div>
+   </div>
+  </div><!-- Floating Contact Buttons -->
+  <div class="floating-contacts"><a id="float-zalo" href="#" target="_blank" rel="noopener noreferrer" class="floating-btn bg-blue-500 hover:bg-blue-600" title="Chat Zalo"> <span class="text-3xl">💬</span> </a> <a id="float-messenger" href="#" target="_blank" rel="noopener noreferrer" class="floating-btn bg-blue-600 hover:bg-blue-700" title="Chat Messenger"> <span class="text-3xl">📱</span> </a> <a id="float-fanpage" href="#" target="_blank" rel="noopener noreferrer" class="floating-btn bg-purple-600 hover:bg-purple-700" title="Fanpage"> <span class="text-3xl">👍</span> </a>
+  </div><!-- Toast Notification -->
+  <div id="toast" class="toast"><span id="toast-message"></span>
+  </div><!-- Footer -->
+  <footer class="bg-gray-800 text-white py-8 mt-16">
+   <div class="container mx-auto px-4 text-center">
+    <p class="text-gray-300">© 2024 <span id="footer-name">Hòa Nguyễn Computer</span>. Tất cả quyền được bảo lưu.</p>
+    <p class="text-gray-400 mt-2">Liên hệ: <span id="footer-phone">0987 654 321</span> | Tư vấn AI 24/7</p>
+   </div>
+  </footer>
+  <script>
+    const defaultConfig = {
+      store_name: "Hòa Nguyễn Computer",
+      store_tagline: "Chuyên màn hình máy tính chính hãng - Tư vấn AI 24/7",
+      phone_number: "0987 654 321",
+      zalo_link: "https://zalo.me/0987654321",
+      messenger_link: "https://m.me/hoanguyenmobile",
+      fanpage_link: "https://facebook.com/hoanguyenmobile",
+      chatbot_name: "AI Assistant",
+      welcome_message: "Xin chào! Tôi là trợ lý AI của Hòa Nguyễn Mobile. Tôi có thể giúp bạn tư vấn chọn điện thoại phù hợp. Bạn cần hỗ trợ gì?",
+      background_color: "#f9fafb",
+      primary_color: "#0ea5e9",
+      text_color: "#1f2937",
+      accent_color: "#06b6d4",
+      card_color: "#ffffff"
+    };
+
+    const products = [
+      {
+        id: 1,
+        name: "ASUS ROG Swift PG32UQX 32\" 4K",
+        price: 89990000,
+        priceText: "89.990.000đ",
+        icon: "🖥️",
+        brand: "asus",
+        category: "gaming",
+        specs: ["32 inch 4K UHD", "144Hz Mini LED", "HDR 1400", "G-Sync Ultimate", "Bảo hành 36 tháng chính hãng"],
+        description: "Màn hình gaming cao cấp nhất với công nghệ Mini LED"
+      },
+      {
+        id: 2,
+        name: "LG UltraGear 27GP950-B 27\" 4K",
+        price: 15990000,
+        priceText: "15.990.000đ",
+        icon: "🖥️",
+        brand: "lg",
+        category: "gaming",
+        specs: ["27 inch 4K UHD", "160Hz Nano IPS", "HDR 600", "G-Sync Compatible", "Bảo hành 24 tháng chính hãng"],
+        description: "Màn hình gaming 4K với tần số quét cao và màu sắc chính xác"
+      },
+      {
+        id: 3,
+        name: "Samsung Odyssey G9 49\" Curved",
+        price: 32990000,
+        priceText: "32.990.000đ",
+        icon: "🖥️",
+        brand: "samsung",
+        category: "gaming",
+        specs: ["49 inch DQHD", "240Hz VA Panel", "1000R Curved", "HDR 1000", "Bảo hành 24 tháng chính hãng"],
+        description: "Màn hình cong siêu rộng cho trải nghiệm gaming đỉnh cao"
+      },
+      {
+        id: 4,
+        name: "Dell UltraSharp U2723QE 27\" 4K",
+        price: 12990000,
+        priceText: "12.990.000đ",
+        icon: "🖥️",
+        brand: "dell",
+        category: "professional",
+        specs: ["27 inch 4K UHD", "60Hz IPS Black", "USB-C 90W", "99% sRGB", "Bảo hành 36 tháng chính hãng"],
+        description: "Màn hình chuyên nghiệp cho thiết kế và văn phòng"
+      },
+      {
+        id: 5,
+        name: "ASUS ProArt PA278QV 27\" 2K",
+        price: 8990000,
+        priceText: "8.990.000đ",
+        icon: "🖥️",
+        brand: "asus",
+        category: "professional",
+        specs: ["27 inch 2K QHD", "75Hz IPS", "100% sRGB", "Calman Verified", "Bảo hành 36 tháng chính hãng"],
+        description: "Màn hình thiết kế đồ họa với độ chính xác màu cao"
+      },
+      {
+        id: 6,
+        name: "LG 24MK430H-B 24\" Full HD",
+        price: 2990000,
+        priceText: "2.990.000đ",
+        icon: "🖥️",
+        brand: "lg",
+        category: "office",
+        specs: ["24 inch Full HD", "75Hz IPS", "AMD FreeSync", "Flicker Safe", "Bảo hành 24 tháng chính hãng"],
+        description: "Màn hình văn phòng giá tốt với chất lượng ổn định"
+      },
+      {
+        id: 7,
+        name: "Samsung F24T450FQE 24\" Full HD",
+        price: 3490000,
+        priceText: "3.490.000đ",
+        icon: "🖥️",
+        brand: "samsung",
+        category: "office",
+        specs: ["24 inch Full HD", "75Hz VA", "Eye Saver Mode", "USB-C", "Bảo hành 24 tháng chính hãng"],
+        description: "Màn hình văn phòng hiện đại với kết nối đa dạng"
+      },
+      {
+        id: 8,
+        name: "ASUS VA24EHE 24\" Full HD",
+        price: 2490000,
+        priceText: "2.490.000đ",
+        icon: "🖥️",
+        brand: "asus",
+        category: "budget",
+        specs: ["24 inch Full HD", "75Hz IPS", "Blue Light Filter", "Adaptive-Sync", "Bảo hành 36 tháng chính hãng"],
+        description: "Màn hình giá rẻ chất lượng tốt cho học tập và làm việc"
+      }
+    ];
+
+    let cart = [];
+    let orders = [];
+    let currentProduct = null;
+    let currentRecordCount = 0;
+    let chatHistory = [];
+    let isChatbotOpen = false;
+    let filteredProducts = [...products];
+    let currentFilter = 'all';
+
+    // Chatbot Knowledge Base
+    const chatbotKnowledge = {
+      greetings: ["xin chào", "hello", "hi", "chào", "hey"],
+      brands: {
+        asus: ["asus", "rog", "proart"],
+        lg: ["lg", "ultragear", "ultrawide"],
+        samsung: ["samsung", "odyssey"],
+        dell: ["dell", "ultrasharp"]
+      },
+      categories: {
+        gaming: ["gaming", "chơi game", "game", "esports", "144hz", "240hz"],
+        professional: ["thiết kế", "đồ họa", "chuyên nghiệp", "làm việc", "srgb"],
+        office: ["văn phòng", "học tập", "làm việc", "cơ bản"],
+        budget: ["rẻ", "tiết kiệm", "budget", "giá tốt", "sinh viên"]
+      },
+      price_ranges: {
+        budget: { max: 10000000, keywords: ["rẻ", "tiết kiệm", "budget", "giá tốt", "dưới 10 triệu"] },
+        mid: { min: 10000000, max: 25000000, keywords: ["trung bình", "vừa phải", "10-25 triệu"] },
+        high: { min: 25000000, keywords: ["cao cấp", "đắt", "premium", "trên 25 triệu"] }
+      }
+    };
+
+    // Data SDK Handler
+    const dataHandler = {
+      onDataChanged(data) {
+        orders = data || [];
+        currentRecordCount = orders.length;
+        if (document.getElementById('orders-modal').classList.contains('active')) {
+          renderOrders();
+        }
+      }
+    };
+
+    // Initialize Data SDK
+    async function initDataSdk() {
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error("Failed to initialize data SDK");
+        }
+      }
+    }
+
+    // Chatbot Functions
+    function toggleChatbot() {
+      const window = document.getElementById('chatbot-window');
+      const toggle = document.getElementById('chatbot-toggle');
+      
+      isChatbotOpen = !isChatbotOpen;
+      
+      if (isChatbotOpen) {
+        window.classList.add('active');
+        toggle.classList.remove('has-notification');
+        if (chatHistory.length === 0) {
+          initializeChatbot();
+        }
+      } else {
+        window.classList.remove('active');
+      }
+    }
+
+    function initializeChatbot() {
+      const config = window.elementSdk?.config || defaultConfig;
+      const welcomeMessage = config.welcome_message || defaultConfig.welcome_message;
+      
+      addBotMessage(welcomeMessage);
+      
+      setTimeout(() => {
+        addBotMessage("Tôi có thể giúp bạn:", [
+          "Tư vấn iPhone",
+          "Điện thoại Samsung",
+          "Xiaomi giá tốt",
+          "So sánh giá cả",
+          "Đặt hàng ngay"
+        ]);
+      }, 1000);
+    }
+
+    function addBotMessage(message, quickActions = []) {
+      const messagesContainer = document.getElementById('chatbot-messages');
+      
+      const messageDiv = document.createElement('div');
+      messageDiv.className = 'message bot';
+      messageDiv.textContent = message;
+      
+      if (quickActions.length > 0) {
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'quick-actions';
+        
+        quickActions.forEach(action => {
+          const button = document.createElement('button');
+          button.className = 'quick-action';
+          button.textContent = action;
+          button.onclick = () => handleQuickAction(action);
+          actionsDiv.appendChild(button);
+        });
+        
+        messageDiv.appendChild(actionsDiv);
+      }
+      
+      messagesContainer.appendChild(messageDiv);
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      
+      chatHistory.push({ type: 'bot', message, quickActions });
+    }
+
+    function addUserMessage(message) {
+      const messagesContainer = document.getElementById('chatbot-messages');
+      
+      const messageDiv = document.createElement('div');
+      messageDiv.className = 'message user';
+      messageDiv.textContent = message;
+      
+      messagesContainer.appendChild(messageDiv);
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      
+      chatHistory.push({ type: 'user', message });
+    }
+
+    function showTypingIndicator() {
+      document.getElementById('typing-indicator').style.display = 'block';
+      const messagesContainer = document.getElementById('chatbot-messages');
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function hideTypingIndicator() {
+      document.getElementById('typing-indicator').style.display = 'none';
+    }
+
+    function handleQuickAction(action) {
+      addUserMessage(action);
+      processMessage(action);
+    }
+
+    function sendMessage() {
+      const input = document.getElementById('chatbot-input');
+      const message = input.value.trim();
+      
+      if (!message) return;
+      
+      addUserMessage(message);
+      input.value = '';
+      
+      processMessage(message);
+    }
+
+    function handleChatKeyPress(event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    }
+
+    function processMessage(message) {
+      showTypingIndicator();
+      
+      setTimeout(() => {
+        hideTypingIndicator();
+        const response = generateBotResponse(message.toLowerCase());
+        addBotMessage(response.message, response.quickActions);
+      }, 1000 + Math.random() * 1000);
+    }
+
+    function generateBotResponse(message) {
+      // Greeting
+      if (chatbotKnowledge.greetings.some(greeting => message.includes(greeting))) {
+        return {
+          message: "Xin chào! Tôi có thể giúp bạn tìm điện thoại phù hợp. Bạn đang quan tâm thương hiệu nào?",
+          quickActions: ["iPhone", "Samsung", "Xiaomi", "OPPO", "Xem tất cả"]
+        };
+      }
+
+      // iPhone products
+      if (chatbotKnowledge.brands.iphone.some(keyword => message.includes(keyword))) {
+        const iPhoneProducts = products.filter(p => p.brand === 'iphone');
+        return {
+          message: `iPhone chính hãng tại cửa hàng:\n\n${iPhoneProducts.map(p => `• ${p.name} - ${p.priceText}\n  ${p.description}`).join('\n\n')}`,
+          quickActions: ["iPhone 15 Pro Max", "iPhone 14", "So sánh iPhone", "Trả góp 0%"]
+        };
+      }
+
+      // Samsung products
+      if (chatbotKnowledge.brands.samsung.some(keyword => message.includes(keyword))) {
+        const samsungProducts = products.filter(p => p.brand === 'samsung');
+        return {
+          message: `Samsung Galaxy chính hãng:\n\n${samsungProducts.map(p => `• ${p.name} - ${p.priceText}\n  ${p.description}`).join('\n\n')}`,
+          quickActions: ["Galaxy S24 Ultra", "Galaxy A55", "So sánh Samsung", "Ưu đãi Samsung"]
+        };
+      }
+
+      // Xiaomi products
+      if (chatbotKnowledge.brands.xiaomi.some(keyword => message.includes(keyword))) {
+        const xiaomiProducts = products.filter(p => p.brand === 'xiaomi');
+        return {
+          message: `Xiaomi giá tốt nhất thị trường:\n\n${xiaomiProducts.map(p => `• ${p.name} - ${p.priceText}\n  ${p.description}`).join('\n\n')}`,
+          quickActions: ["Xiaomi 14 Ultra", "Redmi Note 13 Pro", "Xiaomi giá rẻ", "Tư vấn Xiaomi"]
+        };
+      }
+
+      // OPPO products
+      if (chatbotKnowledge.brands.oppo.some(keyword => message.includes(keyword))) {
+        const oppoProducts = products.filter(p => p.brand === 'oppo');
+        return {
+          message: `OPPO chính hãng với camera đẹp:\n\n${oppoProducts.map(p => `• ${p.name} - ${p.priceText}\n  ${p.description}`).join('\n\n')}`,
+          quickActions: ["OPPO Find X7", "OPPO A78", "Camera OPPO", "Sạc nhanh OPPO"]
+        };
+      }
+
+      // Price inquiry
+      if (message.includes('giá') || message.includes('bao nhiêu') || message.includes('cost')) {
+        return {
+          message: `Giá điện thoại tại cửa hàng:\n\n• Phân khúc tiết kiệm: 5.9 - 10 triệu\n• Phân khúc trung cấp: 10 - 25 triệu\n• Phân khúc cao cấp: 25 - 35 triệu\n\nTất cả đều chính hãng, bảo hành đầy đủ!`,
+          quickActions: ["Dưới 10 triệu", "10-25 triệu", "Trên 25 triệu", "Trả góp 0%"]
+        };
+      }
+
+      // Budget phones
+      if (chatbotKnowledge.categories.budget.some(keyword => message.includes(keyword))) {
+        const budgetPhones = products.filter(p => p.price <= 10000000);
+        return {
+          message: `Điện thoại giá tốt dưới 10 triệu:\n\n${budgetPhones.map(p => `• ${p.name} - ${p.priceText}\n  ${p.description}`).join('\n\n')}`,
+          quickActions: ["OPPO A78", "Galaxy A55", "Redmi Note 13", "Trả góp 0%"]
+        };
+      }
+
+      // Order inquiry
+      if (message.includes('đặt hàng') || message.includes('mua') || message.includes('order')) {
+        return {
+          message: "Đặt hàng dễ dàng với 2 cách:\n\n1. Thêm vào giỏ hàng và đặt hàng online\n2. Liên hệ trực tiếp qua Zalo/Messenger\n\n🎁 Ưu đãi đặc biệt: Trả góp 0%, tặng phụ kiện!",
+          quickActions: ["Xem giỏ hàng", "Chat Zalo", "Trả góp 0%", "Ưu đãi hôm nay"]
+        };
+      }
+
+      // Warranty inquiry
+      if (message.includes('bảo hành') || message.includes('warranty')) {
+        return {
+          message: "Chính sách bảo hành tuyệt vời:\n\n• iPhone: 12 tháng chính hãng Apple\n• Samsung: 12 tháng chính hãng Samsung\n• Xiaomi: 18 tháng chính hãng\n• OPPO: 12 tháng chính hãng\n\n✅ Đổi mới trong 30 ngày đầu!",
+          quickActions: ["Điều kiện bảo hành", "Trung tâm bảo hành", "Đổi trả", "Liên hệ hỗ trợ"]
+        };
+      }
+
+      // Default response
+      return {
+        message: "Tôi hiểu bạn đang tìm điện thoại phù hợp! Để tư vấn chính xác nhất, hãy cho tôi biết:\n\n📱 Thương hiệu yêu thích\n💰 Ngân sách dự kiến\n🎯 Mục đích sử dụng\n\nHoặc chat trực tiếp để được tư vấn 1-1!",
+        quickActions: ["iPhone", "Samsung", "Xiaomi", "Chat tư vấn"]
+      };
+    }
+
+    // Show notification when chatbot is closed
+    function showChatbotNotification() {
+      if (!isChatbotOpen) {
+        document.getElementById('chatbot-toggle').classList.add('has-notification');
+      }
+    }
+
+    // Auto-show chatbot notification after page load
+    setTimeout(() => {
+      showChatbotNotification();
+    }, 5000);
+
+    // Search and Filter Functions
+    function handleSearch() {
+      const searchTerm = document.getElementById('search-input').value.toLowerCase().trim();
+      
+      filteredProducts = products.filter(product => {
+        const matchesSearch = searchTerm === '' || 
+          product.name.toLowerCase().includes(searchTerm) ||
+          product.brand.toLowerCase().includes(searchTerm) ||
+          product.description.toLowerCase().includes(searchTerm);
+        
+        const matchesFilter = currentFilter === 'all' || product.brand === currentFilter;
+        
+        return matchesSearch && matchesFilter;
+      });
+      
+      renderProducts();
+      
+      // Show search results message
+      const resultsCount = filteredProducts.length;
+      if (searchTerm !== '') {
+        showToast(`Tìm thấy ${resultsCount} sản phẩm cho "${searchTerm}"`);
+      }
+    }
+
+    function filterByBrand(brand) {
+      currentFilter = brand;
+      
+      // Update filter button styles
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('active', 'bg-blue-100', 'text-blue-700');
+        btn.classList.add('bg-gray-100', 'text-gray-700');
+      });
+      
+      event.target.classList.remove('bg-gray-100', 'text-gray-700');
+      event.target.classList.add('active', 'bg-blue-100', 'text-blue-700');
+      
+      handleSearch(); // Apply both search and filter
+    }
+
+    function renderProducts() {
+      const grid = document.getElementById('products-grid');
+      const config = window.elementSdk?.config || defaultConfig;
+      
+      if (filteredProducts.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-16">
+            <div class="text-6xl mb-4">📱</div>
+            <h3 class="text-2xl font-bold text-gray-600 mb-2">Không tìm thấy sản phẩm</h3>
+            <p class="text-gray-500">Thử tìm kiếm với từ khóa khác hoặc chọn thương hiệu khác</p>
+            <button onclick="clearSearch()" class="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
+              Xem tất cả sản phẩm
+            </button>
+          </div>
+        `;
+        return;
+      }
+      
+      grid.innerHTML = filteredProducts.map(product => `
+        <div class="product-card bg-white rounded-2xl shadow-lg overflow-hidden" style="background-color: ${config.card_color || defaultConfig.card_color}">
+          <div class="bg-gradient-to-br from-blue-50 to-cyan-50 p-12 flex items-center justify-center relative">
+            <span class="text-8xl">${product.icon}</span>
+            <div class="absolute top-3 right-3 bg-blue-600 text-white px-2 py-1 rounded-full text-xs font-semibold uppercase">
+              ${product.brand}
+            </div>
+          </div>
+          <div class="p-6">
+            <h3 class="text-xl font-bold text-gray-800 mb-2">${product.name}</h3>
+            <p class="text-3xl font-bold mb-4" style="color: ${config.primary_color || defaultConfig.primary_color}">${product.priceText}</p>
+            <div class="flex gap-2">
+              <button onclick="openProductModal(${product.id})" class="flex-1 bg-gray-100 text-gray-700 px-4 py-3 rounded-lg font-semibold hover:bg-gray-200 transition">
+                Chi tiết
+              </button>
+              <button onclick="addToCart(${product.id})" class="flex-1 text-white px-4 py-3 rounded-lg font-semibold transition" style="background-color: ${config.primary_color || defaultConfig.primary_color}">
+                Thêm vào giỏ
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      currentFilter = 'all';
+      filteredProducts = [...products];
+      
+      // Reset filter buttons
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('active', 'bg-blue-100', 'text-blue-700');
+        btn.classList.add('bg-gray-100', 'text-gray-700');
+      });
+      document.querySelector('.filter-btn').classList.remove('bg-gray-100', 'text-gray-700');
+      document.querySelector('.filter-btn').classList.add('active', 'bg-blue-100', 'text-blue-700');
+      
+      renderProducts();
+    }
+
+    function openProductModal(productId) {
+      const product = products.find(p => p.id === productId);
+      if (!product) return;
+
+      currentProduct = product;
+      const config = window.elementSdk?.config || defaultConfig;
+      
+      document.getElementById('modal-title').textContent = product.name;
+      document.getElementById('modal-icon').textContent = product.icon;
+      document.getElementById('modal-price').textContent = product.priceText;
+      document.getElementById('modal-specs').innerHTML = product.specs.map(spec => 
+        `<p class="flex items-start gap-2"><span class="text-purple-500">✓</span><span>${spec}</span></p>`
+      ).join('');
+      
+      document.getElementById('modal-zalo').href = config.zalo_link || defaultConfig.zalo_link;
+      document.getElementById('modal-messenger').href = config.messenger_link || defaultConfig.messenger_link;
+      
+      document.getElementById('product-modal').classList.add('active');
+    }
+
+    function closeProductModal() {
+      document.getElementById('product-modal').classList.remove('active');
+      currentProduct = null;
+    }
+
+    function addToCart(productId) {
+      const product = products.find(p => p.id === productId);
+      if (!product) return;
+
+      const existingItem = cart.find(item => item.id === productId);
+      if (existingItem) {
+        existingItem.quantity += 1;
+      } else {
+        cart.push({ ...product, quantity: 1 });
+      }
+
+      updateCartDisplay();
+      showToast(`Đã thêm ${product.name} vào giỏ hàng`);
+    }
+
+    function addToCartFromModal() {
+      if (currentProduct) {
+        addToCart(currentProduct.id);
+        closeProductModal();
+      }
+    }
+
+    function quickOrderFromModal() {
+      if (currentProduct) {
+        // Add product to cart first
+        const existingItem = cart.find(item => item.id === currentProduct.id);
+        if (existingItem) {
+          existingItem.quantity += 1;
+        } else {
+          cart.push({ ...currentProduct, quantity: 1 });
+        }
+        
+        updateCartDisplay();
+        closeProductModal();
+        
+        // Open cart modal directly for quick checkout
+        setTimeout(() => {
+          renderCart();
+          document.getElementById('cart-modal').classList.add('active');
+          
+          // Focus on customer name field for quick input
+          setTimeout(() => {
+            document.getElementById('customer-name').focus();
+          }, 300);
+        }, 200);
+        
+        showToast(`Đã thêm ${currentProduct.name} - Vui lòng điền thông tin để đặt hàng`);
+      }
+    }
+
+    function updateCartDisplay() {
+      const badge = document.getElementById('cart-badge');
+      const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+      
+      if (totalItems > 0) {
+        badge.textContent = totalItems;
+        badge.style.display = 'flex';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+
+    function toggleCart() {
+      const modal = document.getElementById('cart-modal');
+      if (modal.classList.contains('active')) {
+        modal.classList.remove('active');
+      } else {
+        renderCart();
+        modal.classList.add('active');
+      }
+    }
+
+    function renderCart() {
+      const cartItems = document.getElementById('cart-items');
+      const cartTotal = document.getElementById('cart-total');
+
+      if (cart.length === 0) {
+        cartItems.innerHTML = '<p class="text-gray-500 text-center py-8">Giỏ hàng trống</p>';
+        cartTotal.textContent = '0đ';
+        return;
+      }
+
+      const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      
+      cartItems.innerHTML = cart.map(item => `
+        <div class="flex items-center gap-4 p-4 border rounded-lg">
+          <span class="text-4xl">${item.icon}</span>
+          <div class="flex-1">
+            <h4 class="font-semibold">${item.name}</h4>
+            <p class="text-purple-600 font-bold">${item.priceText}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="updateQuantity(${item.id}, -1)" class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center hover:bg-gray-300">-</button>
+            <span class="w-8 text-center">${item.quantity}</span>
+            <button onclick="updateQuantity(${item.id}, 1)" class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center hover:bg-gray-300">+</button>
+          </div>
+          <button onclick="removeFromCart(${item.id})" class="text-red-500 hover:text-red-700 ml-2">🗑️</button>
+        </div>
+      `).join('');
+
+      cartTotal.textContent = total.toLocaleString('vi-VN') + 'đ';
+    }
+
+    function updateQuantity(productId, change) {
+      const item = cart.find(item => item.id === productId);
+      if (!item) return;
+
+      item.quantity += change;
+      if (item.quantity <= 0) {
+        removeFromCart(productId);
+      } else {
+        renderCart();
+        updateCartDisplay();
+      }
+    }
+
+    function removeFromCart(productId) {
+      cart = cart.filter(item => item.id !== productId);
+      renderCart();
+      updateCartDisplay();
+    }
+
+    async function placeOrder() {
+      const name = document.getElementById('customer-name').value.trim();
+      const phone = document.getElementById('customer-phone').value.trim();
+      const address = document.getElementById('customer-address').value.trim();
+
+      if (!name || !phone || !address) {
+        showToast('Vui lòng điền đầy đủ thông tin', 'error');
+        return;
+      }
+
+      if (cart.length === 0) {
+        showToast('Giỏ hàng trống', 'error');
+        return;
+      }
+
+      if (currentRecordCount >= 999) {
+        showToast('Đã đạt giới hạn tối đa 999 đơn hàng. Vui lòng liên hệ trực tiếp.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('place-order-btn');
+      btn.classList.add('loading');
+      btn.textContent = 'Đang xử lý...';
+
+      const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const orderId = 'DH' + Date.now();
+      
+      const orderData = {
+        order_id: orderId,
+        customer_name: name,
+        customer_phone: phone,
+        customer_address: address,
+        products: JSON.stringify(cart.map(item => ({
+          name: item.name,
+          price: item.priceText,
+          quantity: item.quantity
+        }))),
+        total_amount: total.toLocaleString('vi-VN') + 'đ',
+        status: 'Chờ xác nhận',
+        created_at: new Date().toISOString()
+      };
+
+      if (window.dataSdk) {
+        const result = await window.dataSdk.create(orderData);
+        
+        btn.classList.remove('loading');
+        btn.textContent = 'Đặt hàng ngay';
+
+        if (result.isOk) {
+          showToast('Đặt hàng thành công! Chúng tôi sẽ liên hệ sớm nhất.');
+          cart = [];
+          updateCartDisplay();
+          toggleCart();
+          
+          // Clear form
+          document.getElementById('customer-name').value = '';
+          document.getElementById('customer-phone').value = '';
+          document.getElementById('customer-address').value = '';
+        } else {
+          showToast('Có lỗi xảy ra. Vui lòng thử lại.', 'error');
+        }
+      }
+    }
+
+    function showOrders() {
+      renderOrders();
+      document.getElementById('orders-modal').classList.add('active');
+    }
+
+    function closeOrders() {
+      document.getElementById('orders-modal').classList.remove('active');
+    }
+
+    function renderOrders() {
+      const ordersList = document.getElementById('orders-list');
+      
+      if (orders.length === 0) {
+        ordersList.innerHTML = '<p class="text-gray-500 text-center py-8">Chưa có đơn hàng nào</p>';
+        return;
+      }
+
+      ordersList.innerHTML = orders.map(order => {
+        const products = JSON.parse(order.products || '[]');
+        const orderDate = new Date(order.created_at).toLocaleString('vi-VN');
+        
+        return `
+          <div class="border rounded-lg p-6 bg-gray-50">
+            <div class="flex justify-between items-start mb-4">
+              <div>
+                <h4 class="font-bold text-lg">Đơn hàng #${order.order_id}</h4>
+                <p class="text-gray-600">${orderDate}</p>
+              </div>
+              <div class="text-right">
+                <span class="inline-block px-3 py-1 rounded-full text-sm font-semibold ${
+                  order.status === 'Chờ xác nhận' ? 'bg-yellow-100 text-yellow-800' :
+                  order.status === 'Đã xác nhận' ? 'bg-blue-100 text-blue-800' :
+                  order.status === 'Đang giao' ? 'bg-purple-100 text-purple-800' :
+                  'bg-green-100 text-green-800'
+                }">${order.status}</span>
+                <p class="text-2xl font-bold text-purple-600 mt-1">${order.total_amount}</p>
+              </div>
+            </div>
+            
+            <div class="grid md:grid-cols-2 gap-4">
+              <div>
+                <h5 class="font-semibold mb-2">Thông tin khách hàng:</h5>
+                <p><strong>Tên:</strong> ${order.customer_name}</p>
+                <p><strong>SĐT:</strong> ${order.customer_phone}</p>
+                <p><strong>Địa chỉ:</strong> ${order.customer_address}</p>
+              </div>
+              
+              <div>
+                <h5 class="font-semibold mb-2">Sản phẩm:</h5>
+                <div class="space-y-1">
+                  ${products.map(product => 
+                    `<p class="text-sm">• ${product.name} x${product.quantity} - ${product.price}</p>`
+                  ).join('')}
+                </div>
+              </div>
+            </div>
+            
+            <div class="flex gap-2 mt-4">
+              <button onclick="updateOrderStatus('${order.__backendId}', 'Đã xác nhận')" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm">
+                Xác nhận
+              </button>
+              <button onclick="updateOrderStatus('${order.__backendId}', 'Đang giao')" class="px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600 text-sm">
+                Đang giao
+              </button>
+              <button onclick="updateOrderStatus('${order.__backendId}', 'Hoàn thành')" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 text-sm">
+                Hoàn thành
+              </button>
+              <button onclick="deleteOrder('${order.__backendId}')" class="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 text-sm ml-auto">
+                Xóa
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function updateOrderStatus(backendId, newStatus) {
+      const order = orders.find(o => o.__backendId === backendId);
+      if (!order || !window.dataSdk) return;
+
+      const updatedOrder = { ...order, status: newStatus };
+      const result = await window.dataSdk.update(updatedOrder);
+      
+      if (result.isOk) {
+        showToast(`Đã cập nhật trạng thái: ${newStatus}`);
+      } else {
+        showToast('Có lỗi khi cập nhật trạng thái', 'error');
+      }
+    }
+
+    async function deleteOrder(backendId) {
+      const order = orders.find(o => o.__backendId === backendId);
+      if (!order || !window.dataSdk) return;
+
+      const result = await window.dataSdk.delete(order);
+      
+      if (result.isOk) {
+        showToast('Đã xóa đơn hàng');
+      } else {
+        showToast('Có lỗi khi xóa đơn hàng', 'error');
+      }
+    }
+
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toast-message');
+      
+      toastMessage.textContent = message;
+      toast.className = `toast ${type === 'error' ? 'bg-red-500' : 'bg-green-500'}`;
+      toast.classList.add('show');
+      
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+
+    // Login/Register Functions
+    function showLogin() {
+      document.getElementById('login-modal').classList.add('active');
+      document.getElementById('register-modal').classList.remove('active');
+    }
+
+    function closeLogin() {
+      document.getElementById('login-modal').classList.remove('active');
+    }
+
+    function showRegister() {
+      document.getElementById('register-modal').classList.add('active');
+      document.getElementById('login-modal').classList.remove('active');
+    }
+
+    function closeRegister() {
+      document.getElementById('register-modal').classList.remove('active');
+    }
+
+    function handleLogin(event) {
+      event.preventDefault();
+      
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+      const btn = document.getElementById('login-btn');
+      
+      btn.classList.add('loading');
+      btn.textContent = 'Đang đăng nhập...';
+      
+      // Simulate login process
+      setTimeout(() => {
+        btn.classList.remove('loading');
+        btn.textContent = 'Đăng nhập';
+        
+        // Demo login - accept any email/password
+        if (email && password) {
+          showToast('Đăng nhập thành công!');
+          closeLogin();
+          
+          // Update login button to show user
+          const loginBtn = document.querySelector('button[onclick="showLogin()"]');
+          loginBtn.innerHTML = `
+            <span class="text-2xl">👤</span>
+            <span>${email.split('@')[0]}</span>
+          `;
+          loginBtn.onclick = () => showUserMenu();
+        } else {
+          showToast('Email hoặc mật khẩu không đúng', 'error');
+        }
+      }, 1500);
+    }
+
+    function handleRegister(event) {
+      event.preventDefault();
+      
+      const name = document.getElementById('register-name').value;
+      const email = document.getElementById('register-email').value;
+      const phone = document.getElementById('register-phone').value;
+      const password = document.getElementById('register-password').value;
+      const confirmPassword = document.getElementById('register-confirm-password').value;
+      const btn = document.getElementById('register-btn');
+      
+      if (password !== confirmPassword) {
+        showToast('Mật khẩu xác nhận không khớp', 'error');
+        return;
+      }
+      
+      btn.classList.add('loading');
+      btn.textContent = 'Đang đăng ký...';
+      
+      // Simulate register process
+      setTimeout(() => {
+        btn.classList.remove('loading');
+        btn.textContent = 'Đăng ký';
+        
+        showToast('Đăng ký thành công! Vui lòng đăng nhập.');
+        closeRegister();
+        showLogin();
+        
+        // Pre-fill login form
+        document.getElementById('login-email').value = email;
+      }, 1500);
+    }
+
+    function showUserMenu() {
+      // Simple user menu - could be expanded
+      const userActions = [
+        'Thông tin tài khoản',
+        'Đơn hàng của tôi', 
+        'Đăng xuất'
+      ];
+      
+      // For demo, just show logout option
+      if (confirm('Bạn có muốn đăng xuất không?')) {
+        // Reset login button
+        const loginBtn = document.querySelector('button[onclick="showUserMenu()"]');
+        loginBtn.innerHTML = `
+          <span class="text-2xl">👤</span>
+          <span>Đăng nhập</span>
+        `;
+        loginBtn.onclick = () => showLogin();
+        showToast('Đã đăng xuất thành công');
+      }
+    }
+
+    async function onConfigChange(config) {
+      document.getElementById('store-name').textContent = config.store_name || defaultConfig.store_name;
+      document.getElementById('store-tagline').textContent = config.store_tagline || defaultConfig.store_tagline;
+      document.getElementById('phone-display').textContent = config.phone_number || defaultConfig.phone_number;
+      document.getElementById('footer-name').textContent = config.store_name || defaultConfig.store_name;
+      document.getElementById('footer-phone').textContent = config.phone_number || defaultConfig.phone_number;
+      document.getElementById('chatbot-name').textContent = config.chatbot_name || defaultConfig.chatbot_name;
+      
+      document.getElementById('float-zalo').href = config.zalo_link || defaultConfig.zalo_link;
+      document.getElementById('float-messenger').href = config.messenger_link || defaultConfig.messenger_link;
+      document.getElementById('float-fanpage').href = config.fanpage_link || defaultConfig.fanpage_link;
+      
+      document.body.style.backgroundColor = config.background_color || defaultConfig.background_color;
+      
+      renderProducts();
+    }
+
+    // Initialize Element SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.primary_color || defaultConfig.primary_color,
+              set: (value) => {
+                config.primary_color = value;
+                window.elementSdk.setConfig({ primary_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.accent_color || defaultConfig.accent_color,
+              set: (value) => {
+                config.accent_color = value;
+                window.elementSdk.setConfig({ accent_color: value });
+              }
+            },
+            {
+              get: () => config.card_color || defaultConfig.card_color,
+              set: (value) => {
+                config.card_color = value;
+                window.elementSdk.setConfig({ card_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["store_name", config.store_name || defaultConfig.store_name],
+          ["store_tagline", config.store_tagline || defaultConfig.store_tagline],
+          ["phone_number", config.phone_number || defaultConfig.phone_number],
+          ["zalo_link", config.zalo_link || defaultConfig.zalo_link],
+          ["messenger_link", config.messenger_link || defaultConfig.messenger_link],
+          ["fanpage_link", config.fanpage_link || defaultConfig.fanpage_link],
+          ["chatbot_name", config.chatbot_name || defaultConfig.chatbot_name],
+          ["welcome_message", config.welcome_message || defaultConfig.welcome_message]
+        ])
+      });
+    }
+
+    // Initialize everything
+    initDataSdk();
+    renderProducts();
+    updateCartDisplay();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99b2728786002fbd',t:'MTc2MjU3NzQwNC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
